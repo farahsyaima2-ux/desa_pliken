@@ -1,0 +1,2360 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Kecamatan Kembaran — Kabupaten Banyumas</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <style>
+    :root {
+      --primary: #C4552D;
+      --primary-dark: #182032;
+      --accent: #e09f3e;
+      --bg: #f3f6f5;
+      --card: #ffffff;
+      --text: #1e2a28;
+      --muted: #5b6d69;
+      --border: #dce5e2;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* ===== TOP PORTAL HEADER (ala Web Kecamatan Resmi) ===== */
+    .info-topbar {
+      background: var(--primary-dark);
+      color: #fff;
+      font-size: 0.78rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .info-topbar-inner {
+      max-width: 1280px;
+      margin: auto;
+      padding: 0.42rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .live-clock {
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      color: #e6f4f0;
+    }
+    .ticker-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+    .ticker-text {
+      color: #fff;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.74rem;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 540px;
+    }
+    .ticker-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .ticker-controls button {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .ticker-controls button:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    /* White Centered Masthead */
+    .masthead {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+    }
+    .masthead-inner {
+      max-width: 1280px;
+      margin: auto;
+      padding: 1.3rem 1.25rem 1.05rem;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 1rem;
+    }
+    .masthead-left {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .pill-mini {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: #eaf4f1;
+      color: var(--primary-dark);
+      font-weight: 700;
+      font-size: 0.72rem;
+    }
+    .masthead-center {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .emblem-badge {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      border: 3px solid var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: 0.03em;
+      box-shadow: 0 4px 12px rgba(15, 92, 77, 0.18);
+    }
+    .masthead-center h1 {
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .masthead-center p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      font-weight: 600;
+    }
+    .masthead-right {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f4f7f6;
+      border: 1px solid var(--border);
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #3a4f4a;
+    }
+    .status-pill i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      display: inline-block;
+    }
+    .status-pill.ok i { background: #10b981; }
+    .status-pill.err i { background: #ef4444; }
+
+    /* Horizontal Menu Bar + Dropdown DESA & KELURAHAN */
+    .main-nav {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+      position: sticky;
+      top: 0;
+      z-index: 1500;
+    }
+    .main-nav-inner {
+      max-width: 1280px;
+      margin: auto;
+      padding: 0 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
+    .nav-link, .nav-drop-btn {
+      background: transparent;
+      border: none;
+      font-family: inherit;
+      color: #1e2a28;
+      text-decoration: none;
+      font-size: 0.83rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 0.85rem 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      border-bottom: 3px solid transparent;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .nav-link:hover, .nav-drop-btn:hover,
+    .nav-dropdown.open .nav-drop-btn {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .nav-dropdown {
+      position: relative;
+    }
+    .nav-drop-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 1px);
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: 245px;
+      max-height: 360px;
+      overflow-y: auto;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 0 0 10px 10px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+      z-index: 2000;
+    }
+    .nav-dropdown.open .nav-drop-menu {
+      display: block;
+    }
+    .drop-item {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid #f0f4f3;
+      text-align: left;
+      padding: 0.65rem 1rem;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: #243330;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .drop-item:last-child { border-bottom: none; }
+    .drop-item:hover {
+      background: #eaf4f1;
+      color: var(--primary-dark);
+    }
+    .drop-item.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .drop-item.reset-item {
+      background: #f5f8f7;
+      color: var(--primary-dark);
+      font-weight: 700;
+    }
+    .drop-item.reset-item:hover {
+      background: #e1efeb;
+    }
+
+    /* ===== HERO (seperti tampilan awal) ===== */
+    .hero {
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      color: #fff;
+      padding: 1.9rem 1.25rem 2.9rem;
+    }
+    .hero-inner {
+      max-width: 1280px;
+      margin: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .hero h2 { font-size: 1.45rem; margin-bottom: 0.35rem; }
+    .hero p { max-width: 680px; color: #d6ebe6; font-size: 0.92rem; }
+    .btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #18211f;
+      font-weight: 700;
+      text-decoration: none;
+      padding: 0.6rem 1.15rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      white-space: nowrap;
+    }
+    .btn:hover { opacity: 0.92; }
+
+    /* ===== CONTAINER & STATS (seperti tampilan awal) ===== */
+    .container { max-width: 1280px; margin: auto; padding: 0 1.25rem; }
+    .stats {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.9rem;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.95rem 1.05rem;
+      box-shadow: 0 4px 12px rgba(15, 92, 77, 0.06);
+    }
+    .stat-card .num { font-size: 1.6rem; font-weight: 800; color: var(--primary); line-height: 1.15; }
+    .stat-card .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    /* ===== SECTION & MAP GRID (persis tampilan awal: sidebar kiri, peta kanan) ===== */
+    section { padding: 1.85rem 0; }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.95rem;
+    }
+    .sec-head h3 { font-size: 1.3rem; color: var(--primary-dark); }
+    .sec-head p { color: var(--muted); font-size: 0.88rem; }
+    .scope-badge {
+      background: #e2f1ed;
+      color: var(--primary-dark);
+      border: 1px solid #b9dfd5;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .map-grid {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 1rem;
+      align-items: stretch;
+    }
+    .sidebar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.95rem;
+      max-height: 610px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.82rem;
+    }
+    .field-block label {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+    }
+    .field-block select, .search-box input {
+      width: 100%;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-family: inherit;
+      background: #fff;
+      outline: none;
+    }
+    .field-block select:focus, .search-box input:focus { border-color: var(--primary); }
+    .desa-ctrl { display: flex; gap: 0.4rem; }
+    .desa-ctrl select { flex: 1; }
+    .btn-reset {
+      display: none;
+      padding: 0 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f5f8f7;
+      color: #334;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-reset.show { display: inline-block; }
+    .btn-reset:hover { background: #fdeaea; border-color: #f5bcbc; color: #b42318; }
+
+    #search-results {
+      margin-top: 0.3rem;
+      max-height: 150px;
+      overflow-y: auto;
+      border-radius: 8px;
+    }
+    .search-item {
+      padding: 0.42rem 0.6rem;
+      font-size: 0.81rem;
+      border-bottom: 1px solid #eef2f1;
+      cursor: pointer;
+    }
+    .search-item:hover { background: #eaf4f1; }
+    .search-item small { color: var(--muted); display: block; font-size: 0.73rem; }
+
+    /* Zoom Stage Box in Sidebar */
+    .zoom-box {
+      background: #f5f9f8;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.65rem 0.7rem;
+    }
+    .zoom-box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.4rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+    .zoom-pill {
+      background: var(--primary-dark);
+      color: #fff;
+      padding: 0.1rem 0.48rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+    }
+    .zoom-steps {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      margin-bottom: 0.45rem;
+    }
+    .z-step {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 0.71rem;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 0.28rem 0.4rem;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .z-step.active {
+      background: #e1f2ed;
+      border-color: #93cec0;
+      color: var(--primary-dark);
+      font-weight: 700;
+    }
+    .auto-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.74rem;
+      color: #364b46;
+      cursor: pointer;
+    }
+
+    .layer-group h4 {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .layer-group h4 span {
+      font-size: 0.67rem;
+      font-weight: 600;
+      text-transform: none;
+      color: #C4552D;
+      background: #e8f3f0;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .layer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      padding: 0.28rem 0.3rem;
+      border-radius: 6px;
+      font-size: 0.83rem;
+      cursor: pointer;
+    }
+    .layer-item:hover { background: #f2f7f6; }
+    .layer-left { display: flex; align-items: center; gap: 0.42rem; }
+    .swatch {
+      width: 11px; height: 11px; border-radius: 50%;
+      display: inline-block; flex-shrink: 0;
+    }
+    .count-badge {
+      font-size: 0.71rem;
+      background: #eaf1ef;
+      color: var(--primary-dark);
+      padding: 0.08rem 0.45rem;
+      border-radius: 999px;
+      min-width: 24px;
+      text-align: center;
+    }
+    details summary {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--primary);
+      cursor: pointer;
+      padding: 0.15rem 0;
+    }
+
+    /* Map */
+    #map {
+      width: 100%;
+      height: 610px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #e9efed;
+      z-index: 1;
+    }
+    .status-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.4rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+/* Village Label */
+.desa-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+.desa-label span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 74px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #182032;
+  text-align: center;
+  white-space: normal;
+  text-shadow: 0 0 4px #fff, 0 0 6px #fff, 0 1px 2px #fff;
+}
+    /* Crisp Marker Icon */
+    .poi-marker {
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+    }
+    .poi-marker svg { width: 12px; height: 12px; stroke-width: 2.2; }
+
+    /* Popup Table */
+    .popup-wrap { min-width: 190px; max-width: 260px; }
+    .popup-tag {
+      display: inline-block;
+      color: #fff;
+      font-size: 0.67rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .popup-title { font-size: 0.94rem; font-weight: 700; margin-bottom: 6px; }
+    .popup-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+    .popup-table td {
+      padding: 2px 4px;
+      border-top: 1px solid #eceff1;
+      vertical-align: top;
+    }
+    .popup-table td:first-child { color: #5b6d69; font-weight: 600; width: 42%; }
+
+    footer {
+      background: var(--primary-dark);
+      color: #cfe4df;
+      text-align: center;
+      font-size: 0.82rem;
+      padding: 1.25rem;
+      margin-top: 1.5rem;
+    }
+
+    @media (max-width: 900px) {
+      .masthead-inner { grid-template-columns: 1fr; text-align: center; }
+      .masthead-left, .masthead-right { justify-content: center; }
+      .map-grid { grid-template-columns: 1fr; }
+      .sidebar { max-height: 380px; }
+      #map { height: 460px; }
+      .ticker-text { max-width: 230px; }
+    }
+    /* ===== TEMA BARU WEBGIS KEMBARAN (IVORY + NAVY + TERRACOTTA) ===== */
+:root {
+  --km-bg: #F7F5F0;
+  --km-surface: #FFFFFF;
+  --km-dark: #182032;
+  --km-line: #E2DCD2;
+  --km-ink: #182032;
+  --km-muted: #5C6577;
+  --km-accent: #C4552D;
+  --km-accent-soft: #F8EAE4;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--km-bg);
+  color: var(--km-ink);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+.desa-label span {
+  color: var(--km-ink) !important;
+  text-shadow: 0 0 4px #fff, 0 0 6px #fff;
+}
+
+.km-wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 68px 24px;
+}
+.km-kicker {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--km-accent);
+  margin-bottom: 10px;
+}
+.km-heading {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(1.9rem, 3.2vw, 2.7rem);
+  line-height: 1.12;
+  color: var(--km-dark);
+  margin: 0 0 12px;
+}
+
+/* BERANDA (SPLIT HERO) */
+.km-hero {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 48px;
+  align-items: center;
+  padding-top: 44px;
+  padding-bottom: 56px;
+  border-bottom: 1px solid var(--km-line);
+}
+.km-hero h1 {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(2.3rem, 4.2vw, 3.5rem);
+  line-height: 1.06;
+  margin: 0 0 16px;
+  color: var(--km-dark);
+}
+.km-hero h1 em {
+  font-style: italic;
+  color: var(--km-accent);
+}
+.km-hero-desc {
+  font-size: 1rem;
+  line-height: 1.68;
+  color: var(--km-muted);
+  max-width: 49ch;
+  margin: 0 0 26px;
+}
+.km-hero-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 30px;
+}
+.km-btn-solid {
+  background: var(--km-accent);
+  color: #fff;
+  padding: 12px 22px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.km-btn-solid:hover { opacity: 0.92; transform: translateY(-1px); }
+.km-btn-line {
+  background: transparent;
+  color: var(--km-dark);
+  padding: 12px 22px;
+  border-radius: 8px;
+  border: 1.5px solid var(--km-dark);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+.km-hero-meta {
+  display: flex;
+  gap: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--km-line);
+}
+.km-hero-meta div strong {
+  display: block;
+  font-size: 1.35rem;
+  color: var(--km-dark);
+  line-height: 1.1;
+}
+.km-hero-meta div span {
+  font-size: 12.5px;
+  color: var(--km-muted);
+}
+
+.km-hero-visual { position: relative; }
+.km-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #182032 0%, #2F405F 60%, #C4552D 100%);
+  border: 1px solid var(--km-line);
+}
+.km-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.km-hero-visual .km-frame { aspect-ratio: 4 / 3; }
+.km-float-card {
+  position: absolute;
+  left: -20px;
+  bottom: -18px;
+  background: var(--km-dark);
+  color: #fff;
+  padding: 14px 18px;
+  border-radius: 10px;
+  box-shadow: 0 18px 36px rgba(24, 32, 50, 0.22);
+}
+.km-float-card small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #F2A88C;
+  margin-bottom: 4px;
+}
+.km-float-card strong { font-size: 14px; font-weight: 600; }
+
+/* INFORMASI KECAMATAN */
+.km-info-grid {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 40px;
+  align-items: start;
+}
+.km-tabs { display: grid; gap: 8px; margin-top: 22px; }
+.km-tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--km-line);
+  padding: 15px 14px;
+  cursor: pointer;
+  color: var(--km-muted);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.km-tab-btn span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--km-accent);
+}
+.km-tab-btn.active {
+  background: var(--km-surface);
+  border-color: var(--km-line);
+  border-left: 3px solid var(--km-accent);
+  border-radius: 8px;
+  color: var(--km-dark);
+}
+.km-tab-panel {
+  display: none;
+  background: var(--km-surface);
+  border: 1px solid var(--km-line);
+  border-radius: 14px;
+  padding: 28px;
+}
+.km-tab-panel.active { display: block; }
+.km-tab-panel h3 {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-weight: 400;
+  font-size: 1.55rem;
+  margin: 0 0 10px;
+}
+.km-tab-panel p { color: var(--km-muted); line-height: 1.7; margin: 0 0 16px; }
+.km-spec-rows { display: grid; gap: 10px; }
+.km-spec-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 14px;
+  background: var(--km-bg);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.km-spec-row strong { color: var(--km-dark); text-align: right; }
+
+.km-bar-item { margin-bottom: 14px; }
+.km-bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.km-bar-track {
+  height: 8px;
+  background: var(--km-bg);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.km-bar-fill {
+  height: 100%;
+  background: var(--km-accent);
+  border-radius: 999px;
+}
+
+/* GALERI 2 FOTO VERTIKAL (kecamatan.jpg & jalan.jpg) */
+.km-gallery {
+  display: grid;
+grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 24px;
+}
+.km-gallery figure { margin: 0; }
+.km-gallery .km-frame {
+  aspect-ratio: 4 / 5;
+  height: auto;
+}
+.km-gallery .km-frame img { object-position: center 40%; }
+.km-gallery figcaption {
+  font-size: 12.5px;
+  color: var(--km-muted);
+  margin-top: 8px;
+}
+
+/* INDEKS 16 DESA */
+.km-desa-section {
+  border-top: 1px solid var(--km-line);
+  border-bottom: 1px solid var(--km-line);
+  background: var(--km-surface);
+}
+.km-desa-index {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--km-line);
+  border-left: 1px solid var(--km-line);
+  margin-top: 24px;
+}
+.km-desa-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 16px;
+  border-right: 1px solid var(--km-line);
+  border-bottom: 1px solid var(--km-line);
+  text-decoration: none;
+  color: var(--km-dark);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.km-desa-link small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--km-accent);
+  margin-right: 8px;
+}
+.km-desa-link span { font-size: 14px; font-weight: 600; }
+.km-desa-link:hover { background: var(--km-dark); color: #fff; }
+.km-desa-link:hover small { color: #F2A88C; }
+
+/* TENTANG (TWO-TONE SPLIT) */
+.km-about-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--km-line);
+}
+.km-about-dark { background: var(--km-dark); color: #fff; padding: 40px; }
+.km-about-dark .km-heading { color: #fff; }
+.km-about-dark p { color: #CBD3E1; line-height: 1.72; margin-bottom: 16px; }
+.km-about-meta {
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 13.5px;
+  color: #CBD3E1;
+}
+.km-about-light { background: var(--km-surface); padding: 40px; }
+.km-pipe {
+  position: relative;
+  display: grid;
+  gap: 20px;
+  padding-left: 34px;
+  margin-top: 20px;
+}
+.km-pipe::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--km-line);
+}
+.km-pipe-step { position: relative; }
+.km-pipe-step::before {
+  content: attr(data-num);
+  position: absolute;
+  left: -34px;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--km-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.km-pipe-step h4 { margin: 0 0 4px; font-size: 15px; color: var(--km-dark); }
+.km-pipe-step p { margin: 0; font-size: 13.5px; color: var(--km-muted); line-height: 1.55; }
+
+/* FOOTER */
+.km-footer { background: var(--km-dark); color: #CBD3E1; margin-top: 24px; }
+.km-footer-inner { max-width: 1240px; margin: 0 auto; padding: 48px 24px 28px; }
+.km-footer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.km-footer-top h2 {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-weight: 400;
+  font-size: 1.85rem;
+  color: #fff;
+  margin: 6px 0 0;
+}
+.km-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-top: 20px;
+  font-size: 13px;
+}
+.km-footer-links { display: flex; flex-wrap: wrap; gap: 20px; }
+.km-footer-links a { color: #CBD3E1; text-decoration: none; }
+.km-footer-links a:hover { color: #fff; }
+
+@media (max-width: 960px) {
+  .km-hero, .km-info-grid, .km-about-split, .km-gallery { grid-template-columns: 1fr; }
+  .km-float-card { position: static; margin-top: 12px; }
+  .km-desa-index { grid-template-columns: repeat(2, 1fr); }
+  .km-footer-top { flex-direction: column; align-items: flex-start; }
+}
+
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- BAR TANGGAL & INFORMASI PALING ATAS -->
+  <div class="info-topbar">
+    <div class="info-topbar-inner">
+      <div class="live-clock" id="live-clock">Memuat waktu...</div>
+      <div class="ticker-wrap">
+        <span class="ticker-text" id="ticker-text">PORTAL WEBGIS KECAMATAN KEMBARAN — KABUPATEN BANYUMAS</span>
+        <div class="ticker-controls">
+          <button type="button" id="ticker-prev" title="Info sebelumnya">&lt;</button>
+          <button type="button" id="ticker-next" title="Info berikutnya">&gt;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEADER PUTIH TENGAH -->
+  <div class="masthead" id="beranda">
+    <div class="masthead-inner">
+      <div class="masthead-left">
+        <span class="pill-mini">Kabupaten Banyumas</span>
+        <span>Jawa Tengah</span>
+      </div>
+
+      <div class="masthead-center">
+        <div class="emblem-badge">KK</div>
+        <h1>Kecamatan Kembaran</h1>
+        <p>Portal WebGIS &amp; Informasi Wilayah</p>
+      </div>
+
+      <div class="masthead-right">
+        <span class="status-pill" id="db-pill"><i></i> Menghubungkan DB...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU HORIZONTAL + DROPDOWN DESA & KELURAHAN -->
+  <nav class="main-nav">
+    <div class="main-nav-inner">
+      <a class="nav-link" href="#beranda">Beranda</a>
+      <a class="nav-link" href="#peta">Peta Interaktif</a>
+
+      <div class="nav-dropdown" id="nav-desa-dropdown">
+        <button type="button" class="nav-drop-btn" id="nav-desa-btn">
+          Desa &amp; Kelurahan ▾
+        </button>
+        <div class="nav-drop-menu" id="nav-desa-menu">
+          <div style="padding:0.7rem 1rem; font-size:0.78rem; color:#5b6d69;">Memuat daftar desa...</div>
+        </div>
+      </div>
+
+      <a class="nav-link" href="#statistik">Statistik</a>
+      <a class="nav-link" href="#tentang">Tentang</a>
+    </div>
+  </nav>
+
+
+
+  <main class="container">
+    <!-- KARTU STATISTIK OTOMATIS (seperti tampilan awal) -->
+    <div class="stats" id="statistik">
+      <div class="stat-card"><div class="num" id="stat-wilayah">-</div><div class="lbl" id="lbl-wilayah">Wilayah / Poligon Desa</div></div>
+      <div class="stat-card"><div class="num" id="stat-pendidikan">-</div><div class="lbl">Fasilitas Pendidikan</div></div>
+      <div class="stat-card"><div class="num" id="stat-kesehatan">-</div><div class="lbl">Fasilitas Kesehatan</div></div>
+      <div class="stat-card"><div class="num" id="stat-pemerintahan">-</div><div class="lbl">Kantor Pemerintahan</div></div>
+      <div class="stat-card"><div class="num" id="stat-ibadah">-</div><div class="lbl">Tempat Ibadah</div></div>
+      <div class="stat-card"><div class="num" id="stat-lainnya">-</div><div class="lbl">Kuliner, Belanja &amp; Lainnya</div></div>
+    </div>
+    <!-- PETA INTERAKTIF (sidebar kiri, peta kanan persis seperti awal) -->
+     <!-- BERANDA -->
+<section id="beranda" class="km-wrap km-hero">
+  <div>
+    <span class="km-kicker">Kabupaten Banyumas &bull; Jawa Tengah</span>
+    <h1>Atlas Spasial <em>Kecamatan Kembaran</em></h1>
+    <p class="km-hero-desc">
+      Jelajahi batas 16 desa, jaringan jalan, fasilitas umum, dan sebaran bangunan
+      melalui peta interaktif berbasis database PostgreSQL/PostGIS yang selalu diperbarui
+      secara dinamis.
+    </p>
+    <div class="km-hero-btns">
+      <a href="#peta-interaktif" class="km-btn-solid">Jelajahi Peta Interaktif</a>
+      <a href="#informasi" class="km-btn-line">Profil Kecamatan</a>
+    </div>
+    <div class="km-hero-meta">
+      <div><strong>16</strong><span>Desa Terpetakan</span></div>
+      <div><strong>Z14+</strong><span>Layer Jaringan Jalan</span></div>
+      <div><strong>Z15+</strong><span>Fasilitas &amp; Bangunan</span></div>
+    </div>
+  </div>
+
+  <div class="km-hero-visual">
+    <div class="km-frame">
+      <img src="/picture/suasana.jpg" alt="Suasana Kecamatan Kembaran" onerror="this.style.display='none'">
+    </div>
+    <div class="km-float-card">
+      <small>Data Aktif di PostGIS</small>
+      <strong>16 Batas Desa &bull; 29 Titik Fasilitas</strong>
+    </div>
+  </div>
+</section>
+
+<!-- INFORMASI KECAMATAN -->
+<section id="informasi" class="km-wrap">
+  <div class="km-info-grid">
+    <div>
+      <span class="km-kicker">01 &mdash; Informasi Wilayah</span>
+      <h2 class="km-heading">Mengenal Kembaran</h2>
+      <p style="color:var(--km-muted); line-height:1.65; margin:0;">
+        Ringkasan profil administratif, potensi wilayah, serta cakupan fasilitas umum yang
+        tercatat pada layer spasial portal ini.
+      </p>
+
+      <div class="km-tabs" role="tablist">
+        <button class="km-tab-btn active" type="button" data-tab="profil"><span>01</span>Profil &amp; Cakupan Wilayah</button>
+        <button class="km-tab-btn" type="button" data-tab="potensi"><span>02</span>Potensi &amp; Infrastruktur</button>
+        <button class="km-tab-btn" type="button" data-tab="fasilitas"><span>03</span>Fasilitas Umum di Peta</button>
+      </div>
+</div>
+    <div>
+      <div id="tab-profil" class="km-tab-panel active">
+        <h3>Profil Wilayah Kecamatan</h3>
+        <p>
+          Kecamatan Kembaran merupakan salah satu kecamatan di Kabupaten Banyumas,
+          Provinsi Jawa Tengah. Portal ini menggabungkan batas administrasi 16 desa
+          ke dalam satu tampilan spasial untuk memudahkan pemetaan permukiman, aksesibilitas
+          jalan, dan pusat layanan publik.
+        </p>
+        <div class="km-spec-rows">
+          <div class="km-spec-row"><span>Kabupaten / Provinsi</span><strong>Banyumas, Jawa Tengah</strong></div>
+          <div class="km-spec-row"><span>Jumlah Desa Terpetakan</span><strong>16 Desa</strong></div>
+          <div class="km-spec-row"><span>Sumber Database Spasial</span><strong>PostgreSQL / PostGIS (dbkembaran)</strong></div>
+          <div class="km-spec-row"><span>Metode Pemetaan</span><strong>Zoom-based Layer Rendering</strong></div>
+        </div>
+      </div>
+
+      <div id="tab-potensi" class="km-tab-panel">
+        <h3>Potensi &amp; Keterhubungan Wilayah</h3>
+        <p>
+          Keterpaduan kawasan permukiman, jalur penghubung antardesa, sarana pendidikan,
+          dan aktivitas masyarakat menjadikan Kecamatan Kembaran penting untuk disajikan
+          secara visual dalam peta digital.
+        </p>
+        <div class="km-spec-rows">
+          <div class="km-spec-row"><span>Pendidikan &amp; Layanan Publik</span><strong>Terpetakan pada titik fasilitas Z15+</strong></div>
+          <div class="km-spec-row"><span>Akses &amp; Jaringan Jalan</span><strong>Ruas utama &amp; jalan lingkungan Z14+</strong></div>
+          <div class="km-spec-row"><span>Permukiman &amp; Bangunan</span><strong>Poligon bangunan aktif pada mode fokus desa</strong></div>
+        </div>
+      </div>
+
+      <div id="tab-fasilitas" class="km-tab-panel">
+        <h3>Ringkasan Fasilitas Umum</h3>
+        <p>Jumlah titik fasilitas berikut merujuk langsung pada layer aktif di database lokal portal ini.</p>
+        <div class="km-bar-item">
+          <div class="km-bar-head"><span>Pendidikan</span><span>14 Titik</span></div>
+          <div class="km-bar-track"><div class="km-bar-fill" style="width: 100%;"></div></div>
+        </div>
+        <div class="km-bar-item">
+          <div class="km-bar-head"><span>Kesehatan</span><span>7 Titik</span></div>
+          <div class="km-bar-track"><div class="km-bar-fill" style="width: 50%;"></div></div>
+        </div>
+        <div class="km-bar-item">
+          <div class="km-bar-head"><span>Tempat Ibadah</span><span>7 Titik</span></div>
+          <div class="km-bar-track"><div class="km-bar-fill" style="width: 50%;"></div></div>
+        </div>
+        <div class="km-bar-item">
+          <div class="km-bar-head"><span>Pemerintahan</span><span>1 Titik</span></div>
+          <div class="km-bar-track"><div class="km-bar-fill" style="width: 12%;"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- INDEKS 16 DESA -->
+<section id="indeks-desa" class="km-desa-section">
+  <div class="km-wrap">
+    <span class="km-kicker">02 &mdash; Direktori Administrasi</span>
+    <h2 class="km-heading">16 Desa di Kecamatan Kembaran</h2>
+    <p style="color:var(--km-muted); margin:0;">
+      Pilih salah satu desa di menu peta untuk memfokuskan batas wilayah, jaringan jalan, serta bangunan di dalamnya.
+    </p>
+    <div class="km-desa-index">
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>01</small>Bantarwuni</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>02</small>Bojongsari</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>03</small>Dukuhwaluh</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>04</small>Karangsari</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>05</small>Karangsoka</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>06</small>Karangtengah</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>07</small>Kembaran</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>08</small>Kramat</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>09</small>Ledug</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>10</small>Linggasari</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>11</small>Pliken</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>12</small>Purbadana</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>13</small>Purwodadi</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>14</small>Sambeng Kulon</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>15</small>Sambeng Wetan</span><span>&rarr;</span></a>
+      <a href="#peta-interaktif" class="km-desa-link"><span><small>16</small>Tambaksari Kidul</span><span>&rarr;</span></a>
+    </div>
+  </div>
+  <div class="km-gallery">
+  <figure>
+    <div class="km-frame">
+      <img src="/picture/tugu.jpg" alt="Tugu Kecamatan Kembaran" onerror="this.style.display='none'">
+    </div>
+    <figcaption>Tugu Kembaran &amp; aktivitas warga Kembaran</figcaption>
+  </figure>
+  <figure>
+    <div class="km-frame">
+      <img src="/picture/kecamatan.jpg" alt="Kantor Kecamatan Kembaran" onerror="this.style.display='none'">
+    </div>
+    <figcaption>Pusat layanan pemerintahan Kecamatan Kembaran</figcaption>
+  </figure>
+  <figure>
+    <div class="km-frame">
+      <img src="/picture/jalan.jpg" alt="Gapura dan Jalan Kecamatan Kembaran" onerror="this.style.display='none'">
+    </div>
+    <figcaption>Akses jalan &amp; gerbang wilayah Kembaran</figcaption>
+  </figure>
+</div>
+</section>
+<div id="peta-interaktif"></div>
+    <section id="peta">
+      <div class="sec-head">
+        <div>
+          <h3>Peta Interaktif Wilayah</h3>
+          <p>Layer muncul otomatis saat peta di-zoom: Batas Desa → Jalan (Line) → Fasilitas (Point) → Rumah (Polygon).</p>
+        </div>
+        <span class="scope-badge" id="scope-badge">Menampilkan: Seluruh Kecamatan Kembaran</span>
+      </div>
+
+      <div class="map-grid">
+        <aside class="sidebar">
+          <!-- Dropdown Kecamatan & Desa -->
+          <div class="field-block">
+            <label for="select-kecamatan">Kecamatan</label>
+            <select id="select-kecamatan">
+              <option value="kembaran">Kecamatan Kembaran</option>
+            </select>
+          </div>
+
+          <div class="field-block">
+            <label for="select-desa">Desa / Kelurahan (Fokus 1 Wilayah)</label>
+            <div class="desa-ctrl">
+              <select id="select-desa">
+                <option value="">Semua Desa</option>
+              </select>
+              <button type="button" class="btn-reset" id="btn-reset">Reset</button>
+            </div>
+          </div>
+
+          <!-- Pencarian -->
+          <div class="search-box">
+            <input type="text" id="search-input" placeholder="Cari desa atau lokasi (mis. SDN 1 Pliken)..." />
+            <div id="search-results"></div>
+          </div>
+
+          <!-- Kontrol Zoom Bertahap -->
+          <div class="zoom-box">
+            <div class="zoom-box-head">
+              <span>Level Tampilan Peta</span>
+              <span class="zoom-pill" id="zoom-pill">Z13</span>
+            </div>
+            <div class="zoom-steps">
+              <button type="button" class="z-step active" data-zoom="13" id="step-desa">1. Desa (≤13)</button>
+              <button type="button" class="z-step" data-zoom="14" id="step-line">2. Line (14)</button>
+              <button type="button" class="z-step" data-zoom="15" id="step-point">3. Point (15)</button>
+              <button type="button" class="z-step" data-zoom="16" id="step-house">4. Rumah (≥16)</button>
+            </div>
+            <label class="auto-toggle">
+              <input type="checkbox" id="chk-auto-zoom" checked />
+              <span>Muncul otomatis sesuai zoom</span>
+            </label>
+          </div>
+
+          <!-- Daftar Layer -->
+          <div class="layer-group">
+            <h4>Batas Wilayah <span>≤ Z13</span></h4>
+            <label class="layer-item">
+              <span class="layer-left">
+                <input type="checkbox" id="chk-desa" checked />
+                <span class="swatch" style="background:#C4552D"></span>
+                <span>Batas Desa</span>
+              </span>
+              <span class="count-badge" id="badge-desa">-</span>
+            </label>
+          </div>
+
+          <div class="layer-group">
+            <h4>Jaringan Jalan <span>Z14+</span></h4>
+            <div id="group-jalan"></div>
+          </div>
+
+          <div class="layer-group">
+            <h4>Fasilitas Umum <span>Z15+</span></h4>
+            <div id="group-fasilitas"></div>
+          </div>
+
+          <div class="layer-group">
+            <h4>Bangunan / Rumah <span>Z16+</span></h4>
+            <label class="layer-item">
+              <span class="layer-left">
+                <input type="checkbox" id="chk-buildings" checked />
+                <span class="swatch" style="background:#64748b"></span>
+                <span>Polygon Rumah</span>
+              </span>
+              <span class="count-badge" id="badge-buildings">-</span>
+            </label>
+          </div>
+
+          <details id="extra-wrapper">
+            <summary>Layer Tambahan (RT/RW &amp; Lainnya)</summary>
+            <div id="group-tambahan" style="margin-top:0.4rem;"></div>
+          </details>
+        </aside>
+
+        <div>
+          <div id="map"></div>
+          <div class="status-note">
+            <span id="status-note">Menghubungkan ke database dbkembaran...</span>
+            <span id="zoom-hint">Zoom saat ini: hanya menampilkan Batas Desa</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFIL SINGKAT -->
+    <section id="tentang">
+      <div class="sec-head">
+        <div>
+          <h3>Profil &amp; Sumber Data</h3>
+          <p>
+            WebGIS ini menampilkan data spasial Kecamatan Kembaran, Kabupaten Banyumas,
+            langsung dari database PostgreSQL/PostGIS (<strong>dbkembaran</strong>) melalui
+            API GeoJSON berbasis Node.js serta peta Leaflet.js.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- TENTANG -->
+<section id="tentang" class="km-wrap">
+  <div class="km-about-split">
+    <div class="km-about-dark">
+      <span class="km-kicker" style="color:#F2A88C;">03 &mdash; Tentang Portal</span>
+      <h2 class="km-heading">Peta Dinamis untuk Eksplorasi Wilayah</h2>
+      <p>
+        Portal Kecamatan Kembaran ini terhubung langsung ke database spasial
+        PostgreSQL/PostGIS sehingga setiap penambahan atau pembaruan layer jalan,
+        fasilitas, maupun batas desa langsung tampil di browser.
+      </p>
+      <p>
+        Tingkat detail peta disesuaikan otomatis mengikuti level <em>zoom</em> agar
+        tampilan tetap rapi dan ringan saat diakses.
+      </p>
+      <div class="km-about-meta">
+        Dikembangkan sebagai media informasi spasial &amp; pembelajaran Sistem Informasi Geografis.
+      </div>
+    </div>
+
+    <div class="km-about-light">
+      <span class="km-kicker">Arsitektur Sistem</span>
+      <h3 style="font-family:'DM Serif Display',Georgia,serif; font-weight:400; font-size:1.5rem; margin:0;">
+        Alur Data Spasial
+      </h3>
+      <div class="km-pipe">
+        <div class="km-pipe-step" data-num="1">
+          <h4>QGIS</h4>
+          <p>Pengolahan batas 16 desa, jaringan jalan, titik fasilitas, dan validasi geometri.</p>
+        </div>
+        <div class="km-pipe-step" data-num="2">
+          <h4>PostgreSQL &amp; PostGIS</h4>
+          <p>Penyimpanan tabel spasial terstruktur pada database <code>dbkembaran</code>.</p>
+        </div>
+        <div class="km-pipe-step" data-num="3">
+          <h4>Node.js &amp; Express API</h4>
+          <p>Menyajikan endpoint GeoJSON secara otomatis tanpa mengubah kode HTML.</p>
+        </div>
+        <div class="km-pipe-step" data-num="4">
+          <h4>Leaflet.js Frontend</h4>
+          <p>Visualisasi layer bertingkat berdasarkan level zoom dan mode fokus per desa.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="km-footer">
+  <div class="km-footer-inner">
+    <div class="km-footer-top">
+      <div>
+        <span class="km-kicker" style="color:#F2A88C;">WebGIS Kembaran</span>
+        <h2>Jelajahi data wilayah lebih dekat.</h2>
+      </div>
+      <a href="#peta-interaktif" class="km-btn-solid">Kembali ke Peta &rarr;</a>
+    </div>
+    <div class="km-footer-bottom">
+      <div class="km-footer-links">
+        <a href="#beranda">Beranda</a>
+        <a href="#informasi">Informasi</a>
+        <a href="#indeks-desa">Daftar Desa</a>
+        <a href="#peta-interaktif">Peta Interaktif</a>
+        <a href="#tentang">Tentang</a>
+      </div>
+      <span>&copy; 2026 WebGIS Kecamatan Kembaran &bull; Kabupaten Banyumas</span>
+    </div>
+  </div>
+</footer>
+  <script>
+    // ====== JAM & INFO TICKER ATAS ======
+    const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    function updateClock() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      document.getElementById('live-clock').textContent =
+        `${HARI[now.getDay()]}, ${now.getDate()} ${BULAN[now.getMonth()]} ${now.getFullYear()}  ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} WIB`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    let tickerMessages = [
+      'PORTAL WEBGIS KECAMATAN KEMBARAN — KABUPATEN BANYUMAS',
+      'PILIH MENU DESA & KELURAHAN UNTUK FOKUS KE SATU WILAYAH',
+      'ZOOM IN PETA UNTUK MELIHAT JALAN, FASILITAS, DAN POLYGON RUMAH',
+    ];
+    let tickerIdx = 0;
+    function showTicker(idx) {
+      tickerIdx = (idx + tickerMessages.length) % tickerMessages.length;
+      document.getElementById('ticker-text').textContent = tickerMessages[tickerIdx];
+    }
+    document.getElementById('ticker-prev').addEventListener('click', () => showTicker(tickerIdx - 1));
+    document.getElementById('ticker-next').addEventListener('click', () => showTicker(tickerIdx + 1));
+    setInterval(() => showTicker(tickerIdx + 1), 6000);
+
+    // ====== KONFIGURASI ZOOM BERTAHAP ======
+    const ZOOM_RULES = {
+      lines: 14,
+      points: 15,
+      buildings: 16,
+    };
+
+    const PASTEL_COLORS = [
+      '#a8dadc', '#f4c2c2', '#cdeac0', '#ffe5b4', '#d8e2dc', '#e2cfea',
+      '#b8e0d2', '#f7d9c4', '#c6def1', '#e8dff5', '#fce1e4', '#daeef3',
+      '#d5f2e3', '#fae1dd', '#e4e8c4', '#d7e3fc'
+    ];
+
+    const SVG_ICONS = {
+      pendidikan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
+      kesehatan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+      pemerintahan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M4 18h16M5 10v8M9 10v8M15 10v8M19 10v8M12 3l9 5H3l9-5z"/></svg>',
+      ibadah: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 4h-4l2-4z"/><path d="M6 21V11a6 6 0 0 1 12 0v10"/><path d="M3 21h18"/></svg>',
+      kuliner: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>',
+      perbelanjaan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>',
+      lapangan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>',
+      makam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    };
+
+    const POINT_CONFIG = [
+      { key: 'pendidikan', table: 'PointPendidikan', label: 'Pendidikan', color: '#2563eb', stat: 'pendidikan' },
+      { key: 'kesehatan', table: 'point_kesehatan', label: 'Kesehatan', color: '#dc2626', stat: 'kesehatan' },
+      { key: 'pemerintahan', table: 'PointPemerintahan', label: 'Pemerintahan', color: '#7c3aed', stat: 'pemerintahan' },
+      { key: 'ibadah', table: 'PoinTempatIbadah', label: 'Tempat Ibadah', color: '#059669', stat: 'ibadah' },
+      { key: 'kuliner', table: 'PointKuliner', label: 'Kuliner', color: '#ea580c', stat: 'lainnya' },
+      { key: 'perbelanjaan', table: 'PointPerbelanjaan', label: 'Perbelanjaan', color: '#db2777', stat: 'lainnya' },
+      { key: 'lapangan', table: 'PointLapangan', label: 'Lapangan', color: '#16a34a', stat: 'lainnya' },
+      { key: 'makam', table: 'PointMakam', label: 'Makam', color: '#52525b', stat: 'lainnya' },
+    ];
+
+    const LINE_COLORS = ['#e07a16', '#457b9d', '#2a9d8f', '#6c757d', '#8b5cf6', '#be185d'];
+
+    // ====== INISIALISASI PETA & URUTAN PANE ======
+    const map = L.map('map', { minZoom: 11, maxZoom: 20, zoomSnap: 1 }).setView([-7.425, 109.285], 13);
+
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+    const terang = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd',
+      maxZoom: 20,
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    });
+    const satelit = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
+    );
+    L.control.layers({ 'Peta Jalan (OSM)': osm, 'Terang': terang, 'Satelit': satelit }, null, { position: 'topright' }).addTo(map);
+
+    map.createPane('desaPane').style.zIndex = 310;
+    map.createPane('buildingPane').style.zIndex = 350;
+    map.createPane('linePane').style.zIndex = 370;
+    map.createPane('extraPane').style.zIndex = 385;
+
+    const maskPane = map.createPane('focusMaskPane');
+    maskPane.style.zIndex = 415;
+    maskPane.style.pointerEvents = 'none';
+
+    const borderPane = map.createPane('focusBorderPane');
+    borderPane.style.zIndex = 430;
+    borderPane.style.pointerEvents = 'none';
+
+    const labelPane = map.createPane('labelPane');
+    labelPane.style.zIndex = 445;
+    labelPane.style.pointerEvents = 'none';
+
+    const buildingRenderer = L.canvas({ pane: 'buildingPane', padding: 0.35 });
+
+    // ====== STATE ======
+    let allTables = [];
+    let villages = [];
+    let kecamatanBounds = null;
+    let selectedVillage = null;
+
+    const desaGroup = L.layerGroup().addTo(map);
+    const labelGroup = L.layerGroup().addTo(map);
+    const focusMaskGroup = L.layerGroup().addTo(map);
+    const lineGroup = L.layerGroup();
+    const pointGroup = L.layerGroup();
+    const buildingGroup = L.layerGroup();
+
+    let lineTables = [];
+    const lineSubLayers = new Map(); // tbl -> L.GeoJSON
+    const lineEnabled = new Map();   // tbl -> boolean
+    let linesLoaded = false;
+    let linesLoading = false;
+
+    let buildingTables = [];
+    let buildingReqId = 0;
+
+    const pointData = new Map();     // key -> { cfg, features }
+    const pointEnabled = new Map(POINT_CONFIG.map((c) => [c.key, true]));
+    const extraCache = new Map();
+    let searchItems = [];
+
+    // ====== UTILITAS ======
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function cssSafe(str) {
+      return String(str).replace(/[^a-zA-Z0-9_-]/g, '_');
+    }
+
+    function getFeatureTitle(props, fallback) {
+      if (!props) return fallback;
+      const keys = Object.keys(props);
+      const preferred = ['namobj', 'wadmkd', 'nama', 'name', 'desa', 'kelurahan', 'judul', 'keterangan'];
+      for (const p of preferred) {
+        const hit = keys.find((k) => k.toLowerCase() === p && props[k] !== null && String(props[k]).trim() !== '');
+        if (hit) return String(props[hit]).trim();
+      }
+      return fallback;
+    }
+
+    function formatDesaLabel(raw) {
+      let cleaned = String(raw || '').trim();
+      cleaned = cleaned.replace(/^desa(?:[_\s]+|(?=[A-Z]))/i, '');
+      cleaned = cleaned.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim();
+      if (!cleaned) return raw;
+      return cleaned.split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+    }
+
+    function buildPopup(props, label, color, titleOverride) {
+      const title = titleOverride || getFeatureTitle(props, label);
+      const rows = Object.entries(props || {})
+        .filter(([, v]) => v !== null && String(v).trim() !== '' && String(v).length < 180)
+        .slice(0, 10)
+        .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`)
+        .join('');
+      return `
+        <div class="popup-wrap">
+          <span class="popup-tag" style="background:${color}">${escapeHtml(label)}</span>
+          <div class="popup-title">${escapeHtml(title)}</div>
+          <table class="popup-table">${rows || '<tr><td>Info</td><td>Tidak ada atribut</td></tr>'}</table>
+        </div>
+      `;
+    }
+
+    function isPointInRing(lng, lat, ring) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1];
+        const xj = ring[j][0], yj = ring[j][1];
+        const intersect = ((yi > lat) !== (yj > lat)) &&
+          (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function isPointInGeometry(lng, lat, geom) {
+      if (!geom) return false;
+      if (geom.type === 'Polygon') {
+        const rings = geom.coordinates || [];
+        if (!rings.length || !isPointInRing(lng, lat, rings[0])) return false;
+        for (let h = 1; h < rings.length; h++) {
+          if (isPointInRing(lng, lat, rings[h])) return false;
+        }
+        return true;
+      }
+      if (geom.type === 'MultiPolygon') {
+        for (const poly of geom.coordinates || []) {
+          if (!poly.length || !isPointInRing(lng, lat, poly[0])) continue;
+          let inHole = false;
+          for (let h = 1; h < poly.length; h++) {
+            if (isPointInRing(lng, lat, poly[h])) { inHole = true; break; }
+          }
+          if (!inHole) return true;
+        }
+      }
+      return false;
+    }
+
+    function getPolygonCenter(feature, fallbackCenter) {
+  const geom = feature && feature.geometry;
+  if (!geom) return fallbackCenter;
+
+  const candidates = geom.type === 'Polygon'
+    ? [geom.coordinates[0]]
+    : geom.type === 'MultiPolygon'
+      ? geom.coordinates.map((p) => p[0])
+      : [];
+
+  let bestRing = null;
+  let bestAbsArea = 0;
+
+  for (const ring of candidates) {
+    if (!Array.isArray(ring) || ring.length < 3) continue;
+    const x0 = ring[0][0], y0 = ring[0][1];
+    let a2 = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0] - x0, yi = ring[i][1] - y0;
+      const xj = ring[j][0] - x0, yj = ring[j][1] - y0;
+      a2 += (xj * yi - xi * yj);
+    }
+    if (Math.abs(a2) > bestAbsArea) {
+      bestAbsArea = Math.abs(a2);
+      bestRing = ring;
+    }
+  }
+
+  if (!bestRing || bestAbsArea < 1e-12) return fallbackCenter;
+
+  const x0 = bestRing[0][0], y0 = bestRing[0][1];
+  let a2 = 0, cx = 0, cy = 0;
+  for (let i = 0, j = bestRing.length - 1; i < bestRing.length; j = i++) {
+    const xi = bestRing[i][0] - x0, yi = bestRing[i][1] - y0;
+    const xj = bestRing[j][0] - x0, yj = bestRing[j][1] - y0;
+    const cross = (xj * yi - xi * yj);
+    a2 += cross;
+    cx += (xj + xi) * cross;
+    cy += (yj + yi) * cross;
+  }
+
+  if (Math.abs(a2) < 1e-12) return fallbackCenter;
+  const lng = x0 + cx / (3 * a2);
+  const lat = y0 + cy / (3 * a2);
+
+  // Pakai centroid hanya jika berada di dalam polygon desa
+  return isPointInGeometry(lng, lat, geom) ? L.latLng(lat, lng) : fallbackCenter;
+}
+
+    function extractOuterRingsLatLng(geom) {
+      const rings = [];
+      if (!geom) return rings;
+      if (geom.type === 'Polygon' && geom.coordinates[0]) {
+        rings.push(geom.coordinates[0].map(([lng, lat]) => [lat, lng]));
+      } else if (geom.type === 'MultiPolygon') {
+        for (const poly of geom.coordinates || []) {
+          if (poly[0]) rings.push(poly[0].map(([lng, lat]) => [lat, lng]));
+        }
+      }
+      return rings;
+    }
+
+    function getPointCoords(feature) {
+      if (!feature || !feature.geometry) return null;
+      const g = feature.geometry;
+      if (g.type === 'Point' && Array.isArray(g.coordinates)) return g.coordinates;
+      if (g.type === 'MultiPoint' && Array.isArray(g.coordinates) && g.coordinates[0]) return g.coordinates[0];
+      return null;
+    }
+
+    function setDbStatus(msg, ok) {
+      const pill = document.getElementById('db-pill');
+      pill.className = 'status-pill ' + (ok === true ? 'ok' : ok === false ? 'err' : '');
+      pill.innerHTML = `<i></i> ${escapeHtml(msg)}`;
+    }
+
+    // ====== LOAD BATAS DESA ======
+    async function loadVillages() {
+      const tableSet = new Set(allTables.map((t) => t.table_name));
+      let rawFeatures = [];
+      const usedVillageTables = new Set();
+
+      if (tableSet.has('Kecamatan Kembaran-KEL_DESA_PL')) {
+        const res = await fetch('/api/layer/' + encodeURIComponent('Kecamatan Kembaran-KEL_DESA_PL'));
+        if (res.ok) {
+          const gj = await res.json();
+          rawFeatures = gj.features || [];
+          usedVillageTables.add('Kecamatan Kembaran-KEL_DESA_PL');
+        }
+      }
+
+      const namedCount = rawFeatures.filter((f) => getFeatureTitle(f.properties, '') !== '').length;
+      if (rawFeatures.length === 0 || namedCount < 2) {
+        const desaTables = allTables
+          .filter((t) => /^desa(?:[_\s]|[A-Z])/i.test(t.table_name) && t.type.toUpperCase().includes('POLY'))
+          .map((t) => t.table_name);
+        if (desaTables.length > 0) {
+          rawFeatures = [];
+          for (const dt of desaTables) {
+            const res = await fetch('/api/layer/' + encodeURIComponent(dt));
+            if (!res.ok) continue;
+            const gj = await res.json();
+            usedVillageTables.add(dt);
+            for (const f of gj.features || []) {
+              f.properties = { ...(f.properties || {}), _nama_tabel: formatDesaLabel(dt) };
+              rawFeatures.push(f);
+            }
+          }
+        }
+      }
+
+      villages = rawFeatures.map((feat, idx) => {
+        const rawName = getFeatureTitle(feat.properties, '') || feat.properties?._nama_tabel || `Desa ${idx + 1}`;
+        return {
+          id: `desa_${idx}`,
+          name: formatDesaLabel(rawName),
+          feature: feat,
+          color: PASTEL_COLORS[idx % PASTEL_COLORS.length],
+        };
+      }).sort((a, b) => a.name.localeCompare(b.name, 'id'));
+
+      document.getElementById('badge-desa').textContent = villages.length;
+
+      // Isi Dropdown Sidebar & Dropdown Menu Navbar Atas
+      const selectDesa = document.getElementById('select-desa');
+      const navMenu = document.getElementById('nav-desa-menu');
+
+      selectDesa.innerHTML = `<option value="">Semua Desa (${villages.length} Wilayah)</option>`;
+      navMenu.innerHTML = '';
+
+      const resetDropBtn = document.createElement('button');
+      resetDropBtn.type = 'button';
+      resetDropBtn.className = 'drop-item reset-item active';
+      resetDropBtn.dataset.vid = '';
+      resetDropBtn.textContent = `SEMUA DESA (${villages.length})`;
+      resetDropBtn.addEventListener('click', () => {
+        selectVillage('', true);
+        document.getElementById('nav-desa-dropdown').classList.remove('open');
+      });
+      navMenu.appendChild(resetDropBtn);
+
+      const allBounds = L.featureGroup();
+
+      for (const v of villages) {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = `Desa ${v.name}`;
+        selectDesa.appendChild(opt);
+
+        const navItem = document.createElement('button');
+        navItem.type = 'button';
+        navItem.className = 'drop-item';
+        navItem.dataset.vid = v.id;
+        navItem.textContent = v.name;
+        navItem.addEventListener('click', () => {
+          selectVillage(v.id, true);
+          document.getElementById('nav-desa-dropdown').classList.remove('open');
+        });
+        navMenu.appendChild(navItem);
+
+        const lyr = L.geoJSON(v.feature, {
+          pane: 'desaPane',
+          style: { color: '#182032', weight: 1.5, fillColor: v.color, fillOpacity: 0.48 },
+          onEachFeature: (f, layer) => {
+            layer.bindPopup(buildPopup(f.properties, 'Batas Desa', '#C4552D', `Desa ${v.name}`));
+            layer.on('mouseover', () => { if (!selectedVillage) layer.setStyle({ weight: 2.5, fillOpacity: 0.68 }); });
+            layer.on('mouseout', () => { if (!selectedVillage) layer.setStyle(getDesaStyle(v)); });
+          },
+        });
+v.layer = lyr;
+        v.bounds = lyr.getBounds();
+        v.center = getPolygonCenter(v.feature, v.bounds.getCenter());
+        v.labelMarker = L.marker(v.center, {
+          pane: 'labelPane',
+          interactive: false,
+          icon: L.divIcon({
+            className: 'desa-label',
+            html: `<span>${escapeHtml(v.name)}</span>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+          }),
+        });
+
+        desaGroup.addLayer(lyr);
+        labelGroup.addLayer(v.labelMarker);
+        allBounds.addLayer(lyr);
+      }
+
+      if (villages.length > 0) {
+        kecamatanBounds = allBounds.getBounds();
+        map.fitBounds(kecamatanBounds, { padding: [26, 26], maxZoom: 13 });
+      }
+
+      return usedVillageTables;
+    }
+
+    function getDesaStyle(v) {
+      const zoomedIn = map.getZoom() >= ZOOM_RULES.lines;
+      if (selectedVillage) {
+        if (v.id === selectedVillage.id) {
+          return { color: '#C4552D', weight: 2.8, fillColor: v.color, fillOpacity: zoomedIn ? 0.14 : 0.45 };
+        }
+        return { color: '#cbd5e1', weight: 1, fillColor: '#e2e8f0', fillOpacity: 0.15 };
+      }
+      return { color: '#C4552D', weight: zoomedIn ? 1.1 : 1.5, fillColor: v.color, fillOpacity: zoomedIn ? 0.15 : 0.48 };
+    }
+
+    function restyleVillages() {
+      const z = map.getZoom();
+      const showDesa = document.getElementById('chk-desa').checked;
+      labelGroup.clearLayers();
+      for (const v of villages) {
+        v.layer.setStyle(getDesaStyle(v));
+        const showLabel = showDesa && z < ZOOM_RULES.buildings && (!selectedVillage || v.id === selectedVillage.id);
+        if (showLabel) labelGroup.addLayer(v.labelMarker);
+      }
+    }
+
+    // ====== FOKUS SATU DESA (SPOTLIGHT) ======
+    function selectVillage(villageId, shouldScroll) {
+      selectedVillage = villages.find((v) => v.id === villageId) || null;
+      focusMaskGroup.clearLayers();
+
+      document.getElementById('select-desa').value = selectedVillage ? selectedVillage.id : '';
+      document.querySelectorAll('#nav-desa-menu .drop-item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.vid === (selectedVillage ? selectedVillage.id : ''));
+      });
+
+      const btnReset = document.getElementById('btn-reset');
+      const scopeBadge = document.getElementById('scope-badge');
+
+      if (selectedVillage) {
+        const holes = extractOuterRingsLatLng(selectedVillage.feature.geometry);
+        if (holes.length > 0) {
+          const world = [[90, -180], [90, 180], [-90, 180], [-90, -180], [90, -180]];
+          L.polygon([world, ...holes], {
+            pane: 'focusMaskPane',
+            stroke: false,
+            fillColor: '#f3f6f5',
+            fillOpacity: 0.78,
+            fillRule: 'evenodd',
+            interactive: false,
+          }).addTo(focusMaskGroup);
+
+          L.geoJSON(selectedVillage.feature, {
+            pane: 'focusBorderPane',
+            interactive: false,
+            style: { color: '#C4552D', weight: 3, fill: false },
+          }).addTo(focusMaskGroup);
+        }
+
+        btnReset.classList.add('show');
+        scopeBadge.textContent = `Fokus: Desa ${selectedVillage.name}`;
+        map.flyToBounds(selectedVillage.bounds, { padding: [45, 45], maxZoom: 15, duration: 0.65 });
+      } else {
+        btnReset.classList.remove('show');
+        scopeBadge.textContent = `Menampilkan: Seluruh Kecamatan Kembaran (${villages.length} Desa)`;
+        if (kecamatanBounds) {
+          map.flyToBounds(kecamatanBounds, { padding: [26, 26], maxZoom: 13, duration: 0.65 });
+        }
+      }
+
+      if (shouldScroll) {
+        document.getElementById('peta').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      restyleVillages();
+      renderPoints();
+      updateStats();
+      syncZoomLayers();
+    }
+
+    // ====== JARINGAN JALAN (LINE) - LAZY LOAD SAAT ZOOM 14+ ======
+    function buildLineCheckboxes() {
+      const box = document.getElementById('group-jalan');
+      box.innerHTML = '';
+      lineTables.forEach((tbl, i) => {
+        const color = LINE_COLORS[i % LINE_COLORS.length];
+        lineEnabled.set(tbl, true);
+        const safe = cssSafe(tbl);
+        const row = document.createElement('label');
+        row.className = 'layer-item';
+        row.innerHTML = `
+          <span class="layer-left">
+            <input type="checkbox" id="chk-line-${safe}" checked />
+            <span class="swatch" style="background:${color}"></span>
+            <span>${escapeHtml(tbl)}</span>
+          </span>
+          <span class="count-badge" id="badge-line-${safe}">•</span>
+        `;
+        row.querySelector('input').addEventListener('change', (e) => {
+          lineEnabled.set(tbl, e.target.checked);
+          const lyr = lineSubLayers.get(tbl);
+          if (lyr) {
+            if (e.target.checked) lineGroup.addLayer(lyr);
+            else lineGroup.removeLayer(lyr);
+          }
+        });
+        box.appendChild(row);
+      });
+    }
+
+    async function ensureLinesLoaded() {
+      if (linesLoaded || linesLoading) return;
+      linesLoading = true;
+      document.getElementById('status-note').textContent = 'Memuat jaringan jalan...';
+
+      for (let i = 0; i < lineTables.length; i++) {
+        const tbl = lineTables[i];
+        const color = LINE_COLORS[i % LINE_COLORS.length];
+        try {
+          const res = await fetch('/api/layer/' + encodeURIComponent(tbl));
+          if (!res.ok) continue;
+          const gj = await res.json();
+          const badge = document.getElementById('badge-line-' + cssSafe(tbl));
+          if (badge) badge.textContent = (gj.features || []).length;
+
+          const lyr = L.geoJSON(gj, {
+            pane: 'linePane',
+            style: { color, weight: tbl.toLowerCase().includes('jalan desa') ? 2.4 : 1.7, opacity: 0.9 },
+            onEachFeature: (f, layer) => layer.bindPopup(buildPopup(f.properties, tbl, color)),
+          });
+          lineSubLayers.set(tbl, lyr);
+          if (lineEnabled.get(tbl)) lineGroup.addLayer(lyr);
+        } catch (err) {
+          console.warn('Skip line:', tbl, err.message);
+        }
+      }
+
+      linesLoaded = true;
+      linesLoading = false;
+      document.getElementById('status-note').textContent = `Terhubung ke PostgreSQL dbkembaran (${allTables.length} tabel spasial terdeteksi).`;
+    }
+
+    // ====== FASILITAS UMUM (POINT) - TAMPIL DI ZOOM 15+ ======
+    async function loadPoints() {
+      const tableSet = new Set(allTables.map((t) => t.table_name));
+      const box = document.getElementById('group-fasilitas');
+      box.innerHTML = '';
+
+      for (const cfg of POINT_CONFIG) {
+        if (!tableSet.has(cfg.table)) continue;
+        try {
+          const res = await fetch('/api/layer/' + encodeURIComponent(cfg.table));
+          if (!res.ok) continue;
+          const gj = await res.json();
+          pointData.set(cfg.key, { cfg, features: gj.features || [] });
+
+          const row = document.createElement('label');
+          row.className = 'layer-item';
+          row.innerHTML = `
+            <span class="layer-left">
+              <input type="checkbox" checked data-pt-key="${cfg.key}" />
+              <span class="swatch" style="background:${cfg.color}"></span>
+              <span>${escapeHtml(cfg.label)}</span>
+            </span>
+            <span class="count-badge" id="badge-pt-${cfg.key}">${(gj.features || []).length}</span>
+          `;
+          row.querySelector('input').addEventListener('change', (e) => {
+            pointEnabled.set(cfg.key, e.target.checked);
+            renderPoints();
+          });
+          box.appendChild(row);
+        } catch (err) {
+          console.warn('Skip point:', cfg.table, err.message);
+        }
+      }
+
+      rebuildSearchIndex();
+      renderPoints();
+      updateStats();
+    }
+
+    function getFilteredPoints(key) {
+      const entry = pointData.get(key);
+      if (!entry) return [];
+      if (!selectedVillage) return entry.features;
+      return entry.features.filter((f) => {
+        const coords = getPointCoords(f);
+        if (!coords) return false;
+        return isPointInGeometry(coords[0], coords[1], selectedVillage.feature.geometry);
+      });
+    }
+
+    function renderPoints() {
+      pointGroup.clearLayers();
+      for (const [key, entry] of pointData.entries()) {
+        const filtered = getFilteredPoints(key);
+        const badge = document.getElementById(`badge-pt-${key}`);
+        if (badge) badge.textContent = filtered.length;
+
+        if (!pointEnabled.get(key)) continue;
+
+        for (const f of filtered) {
+          const coords = getPointCoords(f);
+          if (!coords) continue;
+          const [lng, lat] = coords;
+          const marker = L.marker([lat, lng], {
+            icon: L.divIcon({
+              className: '',
+              html: `<div class="poi-marker" style="background:${entry.cfg.color}">${SVG_ICONS[key] || ''}</div>`,
+              iconSize: [24, 24],
+              iconAnchor: [12, 12],
+              popupAnchor: [0, -12],
+            }),
+          });
+          marker.bindPopup(buildPopup(f.properties, entry.cfg.label, entry.cfg.color));
+          marker.bindTooltip(getFeatureTitle(f.properties, entry.cfg.label), { direction: 'top', offset: [0, -12] });
+          pointGroup.addLayer(marker);
+        }
+      }
+    }
+
+    // ====== POLYGON RUMAH / BANGUNAN (VIA BBOX) - TAMPIL DI ZOOM 16+ ======
+    async function loadVisibleBuildings() {
+      if (buildingTables.length === 0 || !document.getElementById('chk-buildings').checked) {
+        buildingGroup.clearLayers();
+        return;
+      }
+      const myReq = ++buildingReqId;
+      const b = map.getBounds().pad(0.12);
+      const bbox = `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`;
+      document.getElementById('status-note').textContent = 'Memuat polygon rumah...';
+
+      let totalShown = 0;
+      const newLayers = [];
+
+      for (const tbl of buildingTables) {
+        try {
+          const res = await fetch(`/api/layer/${encodeURIComponent(tbl)}?bbox=${encodeURIComponent(bbox)}`);
+          if (!res.ok) continue;
+          const gj = await res.json();
+          if (myReq !== buildingReqId) return;
+          const feats = gj.features || [];
+          if (feats.length === 0) continue;
+          totalShown += feats.length;
+
+          const lyr = L.geoJSON(gj, {
+            pane: 'buildingPane',
+            renderer: buildingRenderer,
+            style: { color: '#64748b', weight: 0.7, fillColor: '#cbd5e1', fillOpacity: 0.78 },
+            onEachFeature: (f, layer) => layer.bindPopup(buildPopup(f.properties, `Bangunan (${tbl})`, '#475569')),
+          });
+          newLayers.push(lyr);
+        } catch (err) {
+          console.warn('Skip building:', tbl, err.message);
+        }
+      }
+
+      if (myReq !== buildingReqId) return;
+      buildingGroup.clearLayers();
+      newLayers.forEach((l) => buildingGroup.addLayer(l));
+      document.getElementById('badge-buildings').textContent = totalShown;
+      document.getElementById('status-note').textContent = `Terhubung ke PostgreSQL dbkembaran (${allTables.length} tabel spasial terdeteksi).`;
+    }
+
+    // ====== OVERLAY TAMBAHAN ======
+    function buildExtraOverlays(usedTables) {
+      const box = document.getElementById('group-tambahan');
+      box.innerHTML = '';
+      const extras = allTables.filter((t) => !usedTables.has(t.table_name));
+      for (const ex of extras) {
+        const safe = cssSafe(ex.table_name);
+        const row = document.createElement('label');
+        row.className = 'layer-item';
+        row.innerHTML = `
+          <span class="layer-left">
+            <input type="checkbox" id="chk-ex-${safe}" />
+            <span class="swatch" style="background:#475569"></span>
+            <span>${escapeHtml(ex.table_name)}</span>
+          </span>
+        `;
+        row.querySelector('input').addEventListener('change', async (e) => {
+          if (e.target.checked) {
+            if (!extraCache.has(ex.table_name)) {
+              const res = await fetch('/api/layer/' + encodeURIComponent(ex.table_name));
+              if (!res.ok) return;
+              const gj = await res.json();
+              const isLine = ex.type.toUpperCase().includes('LINE');
+              const isPt = ex.type.toUpperCase().includes('POINT');
+              const lyr = L.geoJSON(gj, {
+                pane: 'extraPane',
+                style: { color: '#475569', weight: isLine ? 1.8 : 1.3, fillOpacity: 0.2 },
+                pointToLayer: (_, ll) => L.circleMarker(ll, { radius: 5, fillColor: '#475569', color: '#fff', weight: 1, fillOpacity: 0.9 }),
+                onEachFeature: (f, layer) => layer.bindPopup(buildPopup(f.properties, ex.table_name, '#475569')),
+              });
+              extraCache.set(ex.table_name, lyr);
+            }
+            extraCache.get(ex.table_name).addTo(map);
+          } else if (extraCache.has(ex.table_name)) {
+            map.removeLayer(extraCache.get(ex.table_name));
+          }
+        });
+        box.appendChild(row);
+      }
+    }
+
+    // ====== SINKRONISASI ZOOM BERTAHAP ======
+    function syncZoomLayers() {
+      const z = map.getZoom();
+      const auto = document.getElementById('chk-auto-zoom').checked;
+      document.getElementById('zoom-pill').textContent = `Z${z}`;
+
+      const showLine = !auto || z >= ZOOM_RULES.lines;
+      const showPoint = !auto || z >= ZOOM_RULES.points;
+      const showHouse = document.getElementById('chk-buildings').checked && (!auto || z >= ZOOM_RULES.buildings);
+
+      document.getElementById('step-desa').classList.toggle('active', document.getElementById('chk-desa').checked);
+      document.getElementById('step-line').classList.toggle('active', showLine);
+      document.getElementById('step-point').classList.toggle('active', showPoint);
+      document.getElementById('step-house').classList.toggle('active', showHouse);
+
+      const activeLabels = ['Batas Desa'];
+      if (showLine) activeLabels.push('Line/Jalan');
+      if (showPoint) activeLabels.push('Point/Fasilitas');
+      if (showHouse) activeLabels.push('Polygon Rumah');
+      document.getElementById('zoom-hint').textContent = `Zoom Z${z}: tampil ${activeLabels.join(' + ')}`;
+
+      restyleVillages();
+
+      if (showLine) {
+        ensureLinesLoaded().then(() => {
+          const stillNeed = !document.getElementById('chk-auto-zoom').checked || map.getZoom() >= ZOOM_RULES.lines;
+          if (stillNeed && !map.hasLayer(lineGroup)) lineGroup.addTo(map);
+        });
+      } else if (map.hasLayer(lineGroup)) {
+        map.removeLayer(lineGroup);
+      }
+
+      if (showPoint) {
+        if (!map.hasLayer(pointGroup)) pointGroup.addTo(map);
+      } else if (map.hasLayer(pointGroup)) {
+        map.removeLayer(pointGroup);
+      }
+
+      if (showHouse) {
+        if (!map.hasLayer(buildingGroup)) buildingGroup.addTo(map);
+        loadVisibleBuildings();
+      } else {
+        buildingReqId++;
+        if (map.hasLayer(buildingGroup)) map.removeLayer(buildingGroup);
+        buildingGroup.clearLayers();
+        document.getElementById('badge-buildings').textContent = auto ? 'Z16+' : '0';
+      }
+    }
+
+    // ====== STATISTIK ======
+    function updateStats() {
+      document.getElementById('stat-wilayah').textContent = selectedVillage ? 1 : villages.length;
+      document.getElementById('lbl-wilayah').textContent = selectedVillage ? `Desa ${selectedVillage.name}` : 'Wilayah / Poligon Desa';
+
+      let lainnya = 0;
+      for (const cfg of POINT_CONFIG) {
+        const count = getFilteredPoints(cfg.key).length;
+        if (cfg.stat === 'lainnya') lainnya += count;
+        else {
+          const el = document.getElementById('stat-' + cfg.stat);
+          if (el) el.textContent = count;
+        }
+      }
+      document.getElementById('stat-lainnya').textContent = lainnya;
+    }
+
+    // ====== PENCARIAN LOKASI ======
+    function rebuildSearchIndex() {
+      searchItems = [];
+      for (const v of villages) {
+        searchItems.push({ title: `Desa ${v.name}`, category: 'Batas Desa', kind: 'desa', villageId: v.id });
+      }
+      for (const [key, entry] of pointData.entries()) {
+        for (const f of entry.features) {
+          const coords = getPointCoords(f);
+          if (!coords) continue;
+          searchItems.push({
+            title: getFeatureTitle(f.properties, entry.cfg.label),
+            category: entry.cfg.label,
+            kind: 'point',
+            key,
+            lng: coords[0],
+            lat: coords[1],
+            props: f.properties,
+            color: entry.cfg.color,
+          });
+        }
+      }
+    }
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      const box = document.getElementById('search-results');
+      box.innerHTML = '';
+      if (!q) return;
+
+      const hits = searchItems
+        .filter((it) => it.title.toLowerCase().includes(q) || it.category.toLowerCase().includes(q))
+        .slice(0, 8);
+      if (hits.length === 0) {
+        box.innerHTML = '<div class="search-item"><small>Lokasi tidak ditemukan.</small></div>';
+        return;
+      }
+
+      hits.forEach((h) => {
+        const div = document.createElement('div');
+        div.className = 'search-item';
+        div.innerHTML = `<strong>${escapeHtml(h.title)}</strong><small>${escapeHtml(h.category)}</small>`;
+        div.addEventListener('click', () => {
+          box.innerHTML = '';
+          e.target.value = h.title;
+          if (h.kind === 'desa') {
+            selectVillage(h.villageId, false);
+          } else {
+            if (!pointEnabled.get(h.key)) {
+              pointEnabled.set(h.key, true);
+              const chk = document.querySelector(`[data-pt-key="${h.key}"]`);
+              if (chk) chk.checked = true;
+            }
+            if (selectedVillage && !isPointInGeometry(h.lng, h.lat, selectedVillage.feature.geometry)) {
+              selectVillage('', false);
+            }
+            map.flyTo([h.lat, h.lng], 16, { duration: 0.65 });
+            setTimeout(() => {
+              L.popup()
+                .setLatLng([h.lat, h.lng])
+                .setContent(buildPopup(h.props, h.category, h.color))
+                .openOn(map);
+            }, 680);
+          }
+        });
+        box.appendChild(div);
+      });
+    });
+
+    // ====== EVENT UI ======
+    document.getElementById('nav-desa-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('nav-desa-dropdown').classList.toggle('open');
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#nav-desa-dropdown')) {
+        document.getElementById('nav-desa-dropdown').classList.remove('open');
+      }
+    });
+
+    document.getElementById('select-desa').addEventListener('change', (e) => selectVillage(e.target.value, false));
+    document.getElementById('btn-reset').addEventListener('click', () => selectVillage('', false));
+
+    document.getElementById('chk-desa').addEventListener('change', (e) => {
+      if (e.target.checked) desaGroup.addTo(map);
+      else map.removeLayer(desaGroup);
+      restyleVillages();
+      syncZoomLayers();
+    });
+    document.getElementById('chk-buildings').addEventListener('change', syncZoomLayers);
+    document.getElementById('chk-auto-zoom').addEventListener('change', syncZoomLayers);
+
+    document.querySelectorAll('.z-step').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const z = Number(btn.dataset.zoom);
+        if (z <= 13 && !selectedVillage && kecamatanBounds) {
+          map.flyToBounds(kecamatanBounds, { padding: [26, 26], maxZoom: 13, duration: 0.5 });
+        } else {
+          const center = selectedVillage ? selectedVillage.center : map.getCenter();
+          map.flyTo(center, z, { duration: 0.5 });
+        }
+      });
+    });
+
+    map.on('zoomend', syncZoomLayers);
+    map.on('moveend', () => {
+      const auto = document.getElementById('chk-auto-zoom').checked;
+      if (document.getElementById('chk-buildings').checked && (!auto || map.getZoom() >= ZOOM_RULES.buildings)) {
+        loadVisibleBuildings();
+      }
+    });
+
+    // ====== INIT ======
+    async function init() {
+      try {
+        const res = await fetch('/api/tables');
+        if (!res.ok) throw new Error('Server API tidak merespons');
+        allTables = await res.json();
+
+        lineTables = allTables
+          .filter((t) => t.type.toUpperCase().includes('LINE') && !/^batas_/i.test(t.table_name))
+          .map((t) => t.table_name);
+        buildingTables = allTables
+          .filter((t) => /bangunan|building|rumah/i.test(t.table_name) && !/^raw_/i.test(t.table_name))
+          .map((t) => t.table_name);
+
+        const usedTables = await loadVillages();
+        buildLineCheckboxes();
+        await loadPoints();
+
+        lineTables.forEach((t) => usedTables.add(t));
+        buildingTables.forEach((t) => usedTables.add(t));
+        POINT_CONFIG.forEach((c) => usedTables.add(c.table));
+        buildExtraOverlays(usedTables);
+
+        syncZoomLayers();
+
+        // Update headline info atas dengan data real database
+        tickerMessages = [
+          `KECAMATAN KEMBARAN — ${villages.length} WILAYAH DESA TERDATA DI DBKEMBARAN`,
+          `TOTAL ${allTables.length} TABEL SPASIAL TERHUBUNG SECARA LIVE`,
+          'KLIK MENU DESA & KELURAHAN UNTUK FOKUS KE SATU WILAYAH',
+          'ZOOM KE Z14 (JALAN), Z15 (FASILITAS), DAN Z16+ (POLYGON RUMAH)',
+        ];
+
+        setDbStatus(`DB Aktif (${allTables.length} tabel)`, true);
+        document.getElementById('status-note').textContent = `Terhubung ke PostgreSQL dbkembaran (${allTables.length} tabel spasial terdeteksi).`;
+      } catch (err) {
+        setDbStatus('Gagal terhubung', false);
+        document.getElementById('status-note').textContent = `Gagal terhubung ke server/database: ${err.message}`;
+      }
+    }
+
+    init();
+    document.querySelectorAll('.km-tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.km-tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.km-tab-panel').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    const panel = document.getElementById('tab-' + target);
+    if (panel) panel.classList.add('active');
+  });
+});
+  </script>
+</body>
+</html> 
