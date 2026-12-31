@@ -1,0 +1,237 @@
+[
+  {
+    "table_name": "DesaBantarwuni",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaBojongsari",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaDukuhwaluh",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaKarangsari",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaKarangsoka",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaKarangtengah",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaKembaran",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaKramat",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaLedug",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaLinggasari",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaPliken",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaPurbadana",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaPurwodadi",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaSambengKulon",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaSambengWetan",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "DesaTambaksariKidul",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "Jalan Desa",
+    "type": "MULTILINESTRING",
+    "srid": 4326
+  },
+  {
+    "table_name": "Kecamatan Kembaran-KEL_DESA_PL",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "Line_Kembaran",
+    "type": "LINESTRING",
+    "srid": 4326
+  },
+  {
+    "table_name": "PoinTempatIbadah",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "PointKesehatan",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "PointKuliner",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "PointLapangan",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "PointMakam",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "PointPemerintahan",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "PointPendidikan",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "PointPerbelanjaan",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "PointRumah",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "PolygonSawah",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "Sungai",
+    "type": "MULTILINESTRING",
+    "srid": 4326
+  },
+  {
+    "table_name": "bangunan_bojong",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "bangunan_karangtengah",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "bangunan_kembaran",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "bangunan_kramat",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "bangunan_pliken",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "bangunan_purwodadi",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "batas_rt",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "batas_rw",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "desa_ledug",
+    "type": "MULTIPOLYGON",
+    "srid": 4326
+  },
+  {
+    "table_name": "line_bojong",
+    "type": "MULTILINESTRING",
+    "srid": 4326
+  },
+  {
+    "table_name": "line_ledug",
+    "type": "MULTILINESTRING",
+    "srid": 4326
+  },
+  {
+    "table_name": "line_ledug2",
+    "type": "MULTILINESTRING",
+    "srid": 4326
+  },
+  {
+    "table_name": "point_kesehatan",
+    "type": "POINT",
+    "srid": 4326
+  },
+  {
+    "table_name": "point_ledug",
+    "type": "POINT",
+    "srid": 0
+  },
+  {
+    "table_name": "polygon",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "polygon_dukuh",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  },
+  {
+    "table_name": "raw_bangunan_pliken.parquet",
+    "type": "MULTIPOLYGON",
+    "srid": 0
+  }
+]

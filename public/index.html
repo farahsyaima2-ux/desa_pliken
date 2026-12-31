@@ -1541,11 +1541,61 @@ grid-template-columns: repeat(3, 1fr);
 
     let buildingTables = [];
     let buildingReqId = 0;
+    const buildingCache = new Map(); // tbl -> Array<{ feature, bbox }>
+    let dataMode = 'static';         // 'api' (localhost Express/PostGIS) atau 'static' (/data/*.geojson)
 
     const pointData = new Map();     // key -> { cfg, features }
     const pointEnabled = new Map(POINT_CONFIG.map((c) => [c.key, true]));
     const extraCache = new Map();
     let searchItems = [];
+
+    // ====== DATA SOURCE (API / STATIC GEOJSON) ======
+    async function fetchTables() {
+      const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+      if (isLocal) {
+        try {
+          const res = await fetch('/api/tables');
+          if (res.ok) {
+            dataMode = 'api';
+            return await res.json();
+          }
+        } catch (_) {}
+      }
+      const res = await fetch('/data/tables.json');
+      if (!res.ok) throw new Error('Daftar layer (/data/tables.json) tidak ditemukan');
+      dataMode = 'static';
+      return await res.json();
+    }
+
+    async function fetchLayerGeoJSON(tbl) {
+      const url = dataMode === 'api'
+        ? '/api/layer/' + encodeURIComponent(tbl)
+        : '/data/' + encodeURIComponent(tbl) + '.geojson';
+      return await fetch(url);
+    }
+
+    function getDataStatusText() {
+      return dataMode === 'api'
+        ? `Terhubung ke PostgreSQL dbkembaran (${allTables.length} tabel spasial terdeteksi).`
+        : `Mode statis GeoJSON aktif (${allTables.length} layer spasial dimuat).`;
+    }
+
+    function computeFeatureBBox(geometry) {
+      if (!geometry || !geometry.coordinates) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const walk = (coords) => {
+        if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+          if (coords[0] < minX) minX = coords[0];
+          if (coords[0] > maxX) maxX = coords[0];
+          if (coords[1] < minY) minY = coords[1];
+          if (coords[1] > maxY) maxY = coords[1];
+        } else if (Array.isArray(coords)) {
+          for (let i = 0; i < coords.length; i++) walk(coords[i]);
+        }
+      };
+      walk(geometry.coordinates);
+      return Number.isFinite(minX) ? [minX, minY, maxX, maxY] : null;
+    }
 
     // ====== UTILITAS ======
     function escapeHtml(val) {
@@ -1711,7 +1761,7 @@ grid-template-columns: repeat(3, 1fr);
       const usedVillageTables = new Set();
 
       if (tableSet.has('Kecamatan Kembaran-KEL_DESA_PL')) {
-        const res = await fetch('/api/layer/' + encodeURIComponent('Kecamatan Kembaran-KEL_DESA_PL'));
+        const res = await fetchLayerGeoJSON('Kecamatan Kembaran-KEL_DESA_PL');
         if (res.ok) {
           const gj = await res.json();
           rawFeatures = gj.features || [];
@@ -1727,7 +1777,7 @@ grid-template-columns: repeat(3, 1fr);
         if (desaTables.length > 0) {
           rawFeatures = [];
           for (const dt of desaTables) {
-            const res = await fetch('/api/layer/' + encodeURIComponent(dt));
+            const res = await fetchLayerGeoJSON(dt);
             if (!res.ok) continue;
             const gj = await res.json();
             usedVillageTables.add(dt);
@@ -1939,7 +1989,7 @@ v.layer = lyr;
         const tbl = lineTables[i];
         const color = LINE_COLORS[i % LINE_COLORS.length];
         try {
-          const res = await fetch('/api/layer/' + encodeURIComponent(tbl));
+          const res = await fetchLayerGeoJSON(tbl);
           if (!res.ok) continue;
           const gj = await res.json();
           const badge = document.getElementById('badge-line-' + cssSafe(tbl));
@@ -1959,7 +2009,7 @@ v.layer = lyr;
 
       linesLoaded = true;
       linesLoading = false;
-      document.getElementById('status-note').textContent = `Terhubung ke PostgreSQL dbkembaran (${allTables.length} tabel spasial terdeteksi).`;
+      document.getElementById('status-note').textContent = getDataStatusText();
     }
 
     // ====== FASILITAS UMUM (POINT) - TAMPIL DI ZOOM 15+ ======
@@ -1971,7 +2021,7 @@ v.layer = lyr;
       for (const cfg of POINT_CONFIG) {
         if (!tableSet.has(cfg.table)) continue;
         try {
-          const res = await fetch('/api/layer/' + encodeURIComponent(cfg.table));
+          const res = await fetchLayerGeoJSON(cfg.table);
           if (!res.ok) continue;
           const gj = await res.json();
           pointData.set(cfg.key, { cfg, features: gj.features || [] });
@@ -2049,7 +2099,8 @@ v.layer = lyr;
       }
       const myReq = ++buildingReqId;
       const b = map.getBounds().pad(0.12);
-      const bbox = `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`;
+      const minX = b.getWest(), minY = b.getSouth(), maxX = b.getEast(), maxY = b.getNorth();
+      const bbox = `${minX},${minY},${maxX},${maxY}`;
       document.getElementById('status-note').textContent = 'Memuat polygon rumah...';
 
       let totalShown = 0;
@@ -2057,9 +2108,32 @@ v.layer = lyr;
 
       for (const tbl of buildingTables) {
         try {
-          const res = await fetch(`/api/layer/${encodeURIComponent(tbl)}?bbox=${encodeURIComponent(bbox)}`);
-          if (!res.ok) continue;
-          const gj = await res.json();
+          let gj;
+          if (dataMode === 'api') {
+            const res = await fetch(`/api/layer/${encodeURIComponent(tbl)}?bbox=${encodeURIComponent(bbox)}`);
+            if (!res.ok) continue;
+            gj = await res.json();
+          } else {
+            if (!buildingCache.has(tbl)) {
+              const res = await fetchLayerGeoJSON(tbl);
+              if (!res.ok) continue;
+              const full = await res.json();
+              const indexed = (full.features || []).map((feature) => ({
+                feature,
+                bbox: computeFeatureBBox(feature.geometry),
+              }));
+              buildingCache.set(tbl, indexed);
+            }
+            const cached = buildingCache.get(tbl);
+            const matched = [];
+            for (let i = 0; i < cached.length && matched.length < 4000; i++) {
+              const fb = cached[i].bbox;
+              if (fb && fb[2] >= minX && fb[0] <= maxX && fb[3] >= minY && fb[1] <= maxY) {
+                matched.push(cached[i].feature);
+              }
+            }
+            gj = { type: 'FeatureCollection', features: matched };
+          }
           if (myReq !== buildingReqId) return;
           const feats = gj.features || [];
           if (feats.length === 0) continue;
@@ -2081,7 +2155,7 @@ v.layer = lyr;
       buildingGroup.clearLayers();
       newLayers.forEach((l) => buildingGroup.addLayer(l));
       document.getElementById('badge-buildings').textContent = totalShown;
-      document.getElementById('status-note').textContent = `Terhubung ke PostgreSQL dbkembaran (${allTables.length} tabel spasial terdeteksi).`;
+      document.getElementById('status-note').textContent = getDataStatusText();
     }
 
     // ====== OVERLAY TAMBAHAN ======
@@ -2103,7 +2177,7 @@ v.layer = lyr;
         row.querySelector('input').addEventListener('change', async (e) => {
           if (e.target.checked) {
             if (!extraCache.has(ex.table_name)) {
-              const res = await fetch('/api/layer/' + encodeURIComponent(ex.table_name));
+              const res = await fetchLayerGeoJSON(ex.table_name);
               if (!res.ok) return;
               const gj = await res.json();
               const isLine = ex.type.toUpperCase().includes('LINE');
@@ -2306,9 +2380,7 @@ v.layer = lyr;
     // ====== INIT ======
     async function init() {
       try {
-        const res = await fetch('/api/tables');
-        if (!res.ok) throw new Error('Server API tidak merespons');
-        allTables = await res.json();
+        allTables = await fetchTables();
 
         lineTables = allTables
           .filter((t) => t.type.toUpperCase().includes('LINE') && !/^batas_/i.test(t.table_name))
@@ -2330,14 +2402,18 @@ v.layer = lyr;
 
         // Update headline info atas dengan data real database
         tickerMessages = [
-          `KECAMATAN KEMBARAN — ${villages.length} WILAYAH DESA TERDATA DI DBKEMBARAN`,
-          `TOTAL ${allTables.length} TABEL SPASIAL TERHUBUNG SECARA LIVE`,
+          dataMode === 'api'
+            ? `KECAMATAN KEMBARAN — ${villages.length} WILAYAH DESA TERDATA DI DBKEMBARAN`
+            : `KECAMATAN KEMBARAN — ${villages.length} WILAYAH DESA TERDATA`,
+          dataMode === 'api'
+            ? `TOTAL ${allTables.length} TABEL SPASIAL TERHUBUNG SECARA LIVE`
+            : `TOTAL ${allTables.length} LAYER SPASIAL GEOJSON SIAP JELAJAH`,
           'KLIK MENU DESA & KELURAHAN UNTUK FOKUS KE SATU WILAYAH',
           'ZOOM KE Z14 (JALAN), Z15 (FASILITAS), DAN Z16+ (POLYGON RUMAH)',
         ];
 
-        setDbStatus(`DB Aktif (${allTables.length} tabel)`, true);
-        document.getElementById('status-note').textContent = `Terhubung ke PostgreSQL dbkembaran (${allTables.length} tabel spasial terdeteksi).`;
+        setDbStatus(dataMode === 'api' ? `DB Aktif (${allTables.length} tabel)` : `Data Aktif (${allTables.length} layer)`, true);
+        document.getElementById('status-note').textContent = getDataStatusText();
       } catch (err) {
         setDbStatus('Gagal terhubung', false);
         document.getElementById('status-note').textContent = `Gagal terhubung ke server/database: ${err.message}`;
